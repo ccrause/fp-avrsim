@@ -787,6 +787,8 @@ begin
 
         try
           fHandler.AVR.LoadFlashBinary(Filename);
+          FileName := ChangeFileExt(FileName, '.eep');
+          fHandler.AVR.LoadEEPROMBinary(Filename);
 
           fserv := TGDBServerListener.Create(strtoint(port), fHandler);
           try
@@ -812,6 +814,8 @@ begin
 
         try
           x.LoadFlashBinary(Filename);
+          FileName := ChangeFileExt(FileName, '.eep');
+          x.LoadEEPROMBinary(Filename);
 
           while not x.DoExit do
              x.Step(10);

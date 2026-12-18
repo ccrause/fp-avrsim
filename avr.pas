@@ -147,6 +147,7 @@ type
     procedure writeEEPROM(const Data: byte; const Address: word);
     function readEEPROM(const Address: word): byte;
     procedure LoadFlashBinary(const AFilename: string);
+    procedure LoadEEPROMBinary(const AFilename: string);
 
     procedure addDataWatch(AAddr, ARange: longword; readBreak: boolean; watchType: byte);
     procedure removeDataWatch(AAddr, ARange: longword; readBreak: boolean; watchType: byte);
@@ -1835,6 +1836,48 @@ begin
       if (FileSize(fil) >= $810000) and Assigned(fEEPROM) then
       begin
         Seek(fil, $810000);
+        count := 0;
+        repeat
+          BlockRead(fil, b, 1);
+          // Now crunch data through EEPROM peripheral following programming sequence
+          // Set data
+          fEEPROM.writeIO($40, b);
+          // Set address
+          fEEPROM.writeIO($41, lo(count));
+          fEEPROM.writeIO($42, hi(count));
+          // Enable EEPROM master write bit
+          fEEPROM.writeIO($3F, 4);
+          // Trigger write bit
+          fEEPROM.writeIO($3F, 2);
+
+          inc(count);
+        until EOF(fil) or (count >= 1024);  // hardcoded EEPROM size!
+      end;
+      CloseFile(fil);
+   end;
+end;
+
+procedure TAvr.LoadEEPROMBinary(const AFilename: string);
+var
+  fil: File;
+  b: byte;
+  count: word;
+  sz: integer;
+begin
+   if FileExists(AFilename) then
+   begin
+      AssignFile(fil, AFilename);
+      reset(fil,1);
+
+      // Read up to flash end only - rest may be EEPROM content
+
+      sz := FileSize(fil);
+      if sz = 0 then exit;
+
+      // Read EEPROM
+      if Assigned(fEEPROM) then
+      begin
+        Seek(fil, 0);
         count := 0;
         repeat
           BlockRead(fil, b, 1);
